@@ -32,6 +32,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 
 SemesterGQLModel = typing.Annotated["SemesterGQLModel", strawberry.lazy(".SemesterGQLModel")]
@@ -51,7 +52,7 @@ class TopicInputFilter:
 class TopicGQLModel(BaseGQLModel):
 
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info).TopicModel
     
     name: typing.Optional[str] = strawberry.field(
@@ -197,14 +198,19 @@ class TopicMutation:
     )
     async def topic_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         topic: TopicInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[TopicGQLModel, InsertError[TopicGQLModel]]:
         topic.rbacobject_id = rbacobject_id
-        return await Insert[TopicGQLModel].DoItSafeWay(info=info, entity=topic)
+        service = info.ServiceCtx.Services.TopicService
+        return await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=topic, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[TopicGQLModel], code='00000000-0000-4000-8000-000000000001', location='topic_insert', _input=topic),
+            OK=lambda row: TopicGQLModel.resolve_reference(info=info, id=row.id),
+        )
         
     
     @strawberry.mutation(
@@ -227,13 +233,18 @@ class TopicMutation:
     )
     async def topic_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         topic: TopicUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[TopicGQLModel, UpdateError[TopicGQLModel]]:
-        return await Update[TopicGQLModel].DoItSafeWay(info=info, entity=topic)
+        service = info.ServiceCtx.Services.TopicService
+        return await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=topic),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[TopicGQLModel], code='00000000-0000-4000-8000-000000000002', location='topic_update', _input=topic),
+            OK=TopicGQLModel.from_dataclass,
+        )
         
 
     @strawberry.mutation(
@@ -256,12 +267,17 @@ class TopicMutation:
     )
     async def topic_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         topic: TopicDeleteGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[TopicGQLModel]]:
-        return await Delete[TopicGQLModel].DoItSafeWay(info=info, entity=topic)
+        service = info.ServiceCtx.Services.TopicService
+        return await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=topic),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[TopicGQLModel], code='00000000-0000-4000-8000-000000000003', location='topic_delete', _input=topic),
+            OK=lambda result: None,
+        )
         
 

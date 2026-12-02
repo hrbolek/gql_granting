@@ -32,6 +32,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 SemesterGQLModel = typing.Annotated["SemesterGQLModel", strawberry.lazy("..Program.SemesterGQLModel")]
 StudyPlanLessonGQLModel = typing.Annotated["StudyPlanLessonGQLModel", strawberry.lazy(".StudyPlanLessonGQLModel")]
@@ -210,14 +211,19 @@ class StudyPlanMutation:
     )
     async def study_plan_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan: StudyPlanInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[StudyPlanGQLModel, InsertError[StudyPlanGQLModel]]:
         study_plan.rbacobject_id = rbacobject_id
-        result = await Insert[StudyPlanGQLModel].DoItSafeWay(info=info, entity=study_plan)
+        service = info.ServiceCtx.Services.PlanService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=study_plan, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[StudyPlanGQLModel], code='00000000-0000-4000-8000-000000000001', location='study_plan_insert', _input=study_plan),
+            OK=lambda row: StudyPlanGQLModel.resolve_reference(info=info, id=row.id),
+        )
         return result
     
     @strawberry.mutation(
@@ -241,13 +247,18 @@ class StudyPlanMutation:
     )
     async def study_plan_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan: StudyPlanUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[StudyPlanGQLModel, UpdateError[StudyPlanGQLModel]]:
-        result = await Update[StudyPlanGQLModel].DoItSafeWay(info=info, entity=study_plan)
+        service = info.ServiceCtx.Services.PlanService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=study_plan),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[StudyPlanGQLModel], code='00000000-0000-4000-8000-000000000002', location='study_plan_update', _input=study_plan),
+            OK=StudyPlanGQLModel.from_dataclass,
+        )
         return result
 
     @strawberry.mutation(
@@ -268,12 +279,17 @@ class StudyPlanMutation:
     )
     async def study_plan_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan: StudyPlanUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[StudyPlanGQLModel]]:
-        result = await Delete[StudyPlanGQLModel].DoItSafeWay(info=info, entity=study_plan)
+        service = info.ServiceCtx.Services.PlanService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=study_plan),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[StudyPlanGQLModel], code='00000000-0000-4000-8000-000000000003', location='study_plan_delete', _input=study_plan),
+            OK=lambda result: None,
+        )
         return result
 

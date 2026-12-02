@@ -32,6 +32,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 
 
@@ -41,7 +42,7 @@ from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
 )
 class ClassificationTypeGQLModel(BaseGQLModel):
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info).ClassificationTypeModel
     
     name: typing.Optional[str] = strawberry.field(
@@ -69,7 +70,7 @@ class ClassificationTypeQueries:
             OnlyForAuthentized
         ]
     )
-    async def classificationType_by_id(self, info: strawberry.types.Info, id: IDType) -> ClassificationTypeGQLModel:
+    async def classificationType_by_id(self, info: ApplicationInfo, id: IDType) -> ClassificationTypeGQLModel:
         return await ClassificationTypeGQLModel.resolve_reference(info=info, id=id)
 
 @strawberry.input(description="")
@@ -145,15 +146,17 @@ class ClassificationTypeMutations:
     )
     async def classification_type_insert(
         self,
-        info: strawberry.types.Info,
+        info: ApplicationInfo,
         classification_level: ClassificationTypeInsertGQLModel,
         user_roles: typing.List[dict],
         # rbacobject_id: IDType,
         # db_row: typing.Any
     ) -> typing.Union[InsertError[ClassificationTypeGQLModel], ClassificationTypeGQLModel]:
-        result = await Insert[ClassificationTypeGQLModel].DoItSafeWay(
-            info=info,
-            entity=classification_level
+        service = info.ServiceCtx.Services.ClassificationTypeService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=classification_level, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[ClassificationTypeGQLModel], code='00000000-0000-4000-8000-000000000001', location='classification_level_insert', _input=classification_level),
+            OK=lambda row: ClassificationTypeGQLModel.resolve_reference(info=info, id=row.id),
         )
         return result
     
@@ -177,15 +180,17 @@ class ClassificationTypeMutations:
     )
     async def classification_type_update(
         self,
-        info: strawberry.types.Info,
+        info: ApplicationInfo,
         classification_type: ClassificationTypeUpdateGQLModel,
         user_roles: typing.List[dict],
         # rbacobject_id: IDType,
         # db_row: typing.Any
     ) -> typing.Union[UpdateError[ClassificationTypeGQLModel], ClassificationTypeGQLModel]:
-        result = await Update[ClassificationTypeGQLModel].DoItSafeWay(
-            info=info,
-            entity=classification_type
+        service = info.ServiceCtx.Services.ClassificationTypeService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=classification_type),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[ClassificationTypeGQLModel], code='00000000-0000-4000-8000-000000000002', location='classification_type_update', _input=classification_type),
+            OK=ClassificationTypeGQLModel.from_dataclass,
         )
         return result
     
@@ -209,14 +214,16 @@ class ClassificationTypeMutations:
     )
     async def classification_type_delete(
         self,
-        info: strawberry.types.Info,
+        info: ApplicationInfo,
         classification_type: ClassificationTypeUpdateGQLModel,
         user_roles: typing.List[dict],
         # rbacobject_id: IDType,
         # db_row: typing.Any
     ) -> typing.Optional[DeleteError[ClassificationTypeGQLModel]]:
-        result = await Delete[ClassificationTypeGQLModel].DoItSafeWay(
-            info=info,
-            entity=classification_type
+        service = info.ServiceCtx.Services.ClassificationTypeService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=classification_type),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[ClassificationTypeGQLModel], code='00000000-0000-4000-8000-000000000003', location='classification_type_delete', _input=classification_type),
+            OK=lambda result: None,
         )
         return result

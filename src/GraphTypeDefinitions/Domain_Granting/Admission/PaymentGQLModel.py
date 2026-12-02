@@ -35,6 +35,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType, Relation
+from ...ApplicationInfo import ApplicationInfo
 
 ProgramGQLModel = typing.Annotated["ProgramGQLModel", strawberry.lazy("..Program.ProgramGQLModel")]
 AdmissionGQLModel = typing.Annotated["AdmissionGQLModel", strawberry.lazy(".AdmissionGQLModel")]
@@ -74,7 +75,7 @@ class PaymentInputFilter:
 class PaymentGQLModel(BaseGQLModel):
    
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info).PaymentModel
     
     bank_unique_data: typing.Optional[str] = strawberry.field(description="unikátní identifikátor platby vystavený bankou (link do banky)")
@@ -219,13 +220,18 @@ class PaymentMutation:
     )
     async def payment_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         payment: typing.Annotated[PaymentInsertGQLModel, strawberry.argument(description="definice pro uložení nové platby")],
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[PaymentGQLModel, InsertError[PaymentGQLModel]]:
-        result = await Insert[PaymentGQLModel].DoItSafeWay(info=info, entity=payment)
+        service = info.ServiceCtx.Services.PaymentService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=payment, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[PaymentGQLModel], code='00000000-0000-4000-8000-000000000001', location='payment_insert', _input=payment),
+            OK=lambda row: PaymentGQLModel.resolve_reference(info=info, id=row.id),
+        )
         return result
     
     @strawberry.mutation(
@@ -243,13 +249,18 @@ class PaymentMutation:
     )
     async def payment_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         payment: typing.Annotated[PaymentUpdateGQLModel, strawberry.argument(description="definice pro změnu platby")],
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[PaymentGQLModel, UpdateError[PaymentGQLModel]]:
-        result = await Update[PaymentGQLModel].DoItSafeWay(info=info, entity=payment)
+        service = info.ServiceCtx.Services.PaymentService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=payment),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[PaymentGQLModel], code='00000000-0000-4000-8000-000000000002', location='payment_update', _input=payment),
+            OK=PaymentGQLModel.from_dataclass,
+        )
         return result
 
     @strawberry.mutation(
@@ -267,12 +278,17 @@ class PaymentMutation:
     )
     async def payment_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         payment: typing.Annotated[PaymentDeleteGQLModel, strawberry.argument(description="definice pro odstranění platby")],
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[PaymentGQLModel]]:
-        result = await Delete[PaymentGQLModel].DoItSafeWay(info=info, entity=payment)
+        service = info.ServiceCtx.Services.PaymentService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=payment),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[PaymentGQLModel], code='00000000-0000-4000-8000-000000000003', location='payment_delete', _input=payment),
+            OK=lambda result: None,
+        )
         return result
 

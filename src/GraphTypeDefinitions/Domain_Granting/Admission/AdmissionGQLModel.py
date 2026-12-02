@@ -34,6 +34,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType, Relation
+from ...ApplicationInfo import ApplicationInfo
 
 ProgramGQLModel = typing.Annotated["ProgramGQLModel", strawberry.lazy("..Program.ProgramGQLModel")]
 PaymentInfoGQLModel = typing.Annotated["PaymentInfoGQLModel", strawberry.lazy(".PaymentInfoGQLModel")]
@@ -83,7 +84,7 @@ class AdmissionInputFilter:
 class AdmissionGQLModel(BaseGQLModel):
    
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info).AdmissionModel
 
     name: typing.Optional[str] = strawberry.field(description="name", default=None)
@@ -276,7 +277,7 @@ class AdmissionMutation:
     )
     async def admission_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         admission: typing.Annotated[AdmissionInsertGQLModel, strawberry.argument(
             description="Vstupní data pro vytvoření přijímací řízení"
         )],
@@ -285,7 +286,12 @@ class AdmissionMutation:
         db_row: typing.Any
     ) -> typing.Union[AdmissionGQLModel, InsertError[AdmissionGQLModel]]:
         admission.rbacobject_id = rbacobject_id
-        result = await Insert[AdmissionGQLModel].DoItSafeWay(info=info, entity=admission)
+        service = info.ServiceCtx.Services.AdmissionService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=admission, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[AdmissionGQLModel], code='00000000-0000-4000-8000-000000000001', location='admission_insert', _input=admission),
+            OK=lambda row: AdmissionGQLModel.resolve_reference(info=info, id=row.id),
+        )
         return result
     
     @strawberry.mutation(
@@ -301,7 +307,7 @@ class AdmissionMutation:
             LoadDataExtension[InsertError, AdmissionGQLModel]()
         ]
     )
-    async def admission_update(self, info: strawberry.types.Info, 
+    async def admission_update(self, info: ApplicationInfo, 
         admission: typing.Annotated[AdmissionUpdateGQLModel, strawberry.argument(
             description="Vstupní data pro úpravu přijímací řízení"
         )],
@@ -309,7 +315,12 @@ class AdmissionMutation:
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[AdmissionGQLModel, UpdateError[AdmissionGQLModel]]:
-        result = await Update[AdmissionGQLModel].DoItSafeWay(info=info, entity=admission)
+        service = info.ServiceCtx.Services.AdmissionService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=admission),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[AdmissionGQLModel], code='00000000-0000-4000-8000-000000000002', location='admission_update', _input=admission),
+            OK=AdmissionGQLModel.from_dataclass,
+        )
         return result
 
     @strawberry.mutation(
@@ -327,7 +338,7 @@ class AdmissionMutation:
     )
     async def admission_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         admission: typing.Annotated[AdmissionDeleteGQLModel, strawberry.argument(
             description="Vstupní data pro smazání přijímací řízení"
         )],
@@ -335,6 +346,11 @@ class AdmissionMutation:
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[AdmissionGQLModel]]:
-        result = await Delete[AdmissionGQLModel].DoItSafeWay(info=info, entity=admission)
+        service = info.ServiceCtx.Services.AdmissionService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=admission),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[AdmissionGQLModel], code='00000000-0000-4000-8000-000000000003', location='admission_delete', _input=admission),
+            OK=lambda result: None,
+        )
         return result
 

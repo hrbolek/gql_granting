@@ -1,4 +1,5 @@
 import os
+import uuid
 import asyncio
 import aiohttp
 from functools import cache
@@ -96,6 +97,12 @@ class LoaderMap(LoaderMapBase[BaseModel]):
 
     def __init__(self, session):
         super().__init__(session)
+        # uoishelpers uses a process-wide asyncio.Lock which breaks when the
+        # same process runs several event loops (pytest, TestClient, ...).
+        import asyncio
+        lock = asyncio.Lock()
+        for loader in self._all.values():
+            loader.asyncio_lock = lock
 
         self.ProgramFormTypeModel = self.get(ProgramFormTypeModel)
         self.ProgramLanguageTypeModel = self.get(ProgramLanguageTypeModel)
@@ -132,6 +139,34 @@ class LoaderMap(LoaderMapBase[BaseModel]):
         # print(f"LoaderMap created with session: {session}")
 
 def createLoadersContext(session):
+    """Create a ``{"loaders": LoaderMap}`` context.
+
+    ``session`` may be either an ``AsyncSession`` or an async session maker.
+    """
+    if not hasattr(session, "identity_map") and callable(session):
+        session = session()
     return {
         "loaders": LoaderMap(session)
     }
+
+
+def getUserFromInfo(info):
+    context = info.context
+    result = context.get("user", None)
+    if result is None:
+        request = context.get("request", None)
+        assert request is not None, context
+        result = request.scope.get("user", None)
+
+    if result is None:
+        result = {"id": None}
+    else:
+        result = {**result, "id": uuid.UUID(result["id"])}
+    return result
+
+
+def getLoadersFromInfo(info) -> LoaderMap:
+    context = info.context
+    loaders = context.get("loaders", None)
+    assert loaders is not None, "'loaders' key missing in context"
+    return loaders

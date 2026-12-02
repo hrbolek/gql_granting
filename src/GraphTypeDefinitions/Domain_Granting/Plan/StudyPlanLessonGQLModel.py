@@ -35,6 +35,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 TopicGQLModel = typing.Annotated["TopicGQLModel", strawberry.lazy("..Program.TopicGQLModel")]
 UserGQLModel = typing.Annotated["UserGQLModel", strawberry.lazy("src.GraphTypeDefinitions.Domain_UG.UserGQLModel")]
@@ -174,7 +175,7 @@ class StudyPlanLessonGQLModel(BaseGQLModel):
             OnlyForAuthentized
         ]
     )
-    async def linked_with(self, info: strawberry.types.Info) -> typing.List["StudyPlanLessonGQLModel"]:
+    async def linked_with(self, info: ApplicationInfo) -> typing.List["StudyPlanLessonGQLModel"]:
         return []
     
     @strawberry.field(
@@ -183,7 +184,7 @@ class StudyPlanLessonGQLModel(BaseGQLModel):
             OnlyForAuthentized
         ]
     )
-    async def instructors(self, info: strawberry.types.Info) -> typing.List["UserGQLModel"]:
+    async def instructors(self, info: ApplicationInfo) -> typing.List["UserGQLModel"]:
         from src.GraphTypeDefinitions.Domain_UG.UserGQLModel import UserGQLModel
         loader = getLoadersFromInfo(info).PlanItemTeacherModel
         rows = await loader.filter_by(planitem_id=self.id)
@@ -199,7 +200,7 @@ class StudyPlanLessonGQLModel(BaseGQLModel):
             OnlyForAuthentized
         ]
     )
-    async def study_groups(self, info: strawberry.types.Info) -> typing.List["GroupGQLModel"]:
+    async def study_groups(self, info: ApplicationInfo) -> typing.List["GroupGQLModel"]:
         from src.GraphTypeDefinitions.Domain_UG.GroupGQLModel import GroupGQLModel
         loader = getLoadersFromInfo(info).PlanItemGroupModel
         rows = await loader.filter_by(planitem_id=self.id)
@@ -212,7 +213,7 @@ class StudyPlanLessonGQLModel(BaseGQLModel):
             OnlyForAuthentized
         ]
     )
-    async def facilities(self, info: strawberry.types.Info) -> typing.List["FacilityGQLModel"]:
+    async def facilities(self, info: ApplicationInfo) -> typing.List["FacilityGQLModel"]:
         from src.GraphTypeDefinitions.Domain_Office.FacilityGQLModel import FacilityGQLModel
         loader = getLoadersFromInfo(info).PlanItemFacilityModel
         rows = await loader.filter_by(planitem_id=self.id)
@@ -372,14 +373,19 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[StudyPlanLessonGQLModel, InsertError[StudyPlanLessonGQLModel]]:
         study_plan_lesson.rbacobject_id = db_row.rbacobject_id
-        result = await Insert[StudyPlanLessonGQLModel].DoItSafeWay(info=info, entity=study_plan_lesson)
+        service = info.ServiceCtx.Services.PlanItemService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=study_plan_lesson, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[StudyPlanLessonGQLModel], code='00000000-0000-4000-8000-000000000001', location='study_plan_lesson_insert', _input=study_plan_lesson),
+            OK=lambda row: StudyPlanLessonGQLModel.resolve_reference(info=info, id=row.id),
+        )
         return result
     
     @strawberry.mutation(
@@ -402,13 +408,18 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[StudyPlanLessonGQLModel, UpdateError[StudyPlanLessonGQLModel]]:
-        result = await Update[StudyPlanLessonGQLModel].DoItSafeWay(info=info, entity=study_plan_lesson)
+        service = info.ServiceCtx.Services.PlanItemService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=study_plan_lesson),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[StudyPlanLessonGQLModel], code='00000000-0000-4000-8000-000000000002', location='study_plan_lesson_update', _input=study_plan_lesson),
+            OK=StudyPlanLessonGQLModel.from_dataclass,
+        )
         return result
 
     @strawberry.mutation(
@@ -431,13 +442,18 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonDeleteGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[StudyPlanLessonGQLModel]]:
-        result = await Delete[StudyPlanLessonGQLModel].DoItSafeWay(info=info, entity=study_plan_lesson)
+        service = info.ServiceCtx.Services.PlanItemService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=study_plan_lesson),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[StudyPlanLessonGQLModel], code='00000000-0000-4000-8000-000000000003', location='study_plan_lesson_delete', _input=study_plan_lesson),
+            OK=lambda result: None,
+        )
         return result
 
     @strawberry.mutation(
@@ -461,7 +477,7 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_add_instructor(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonAddRemoveInstructor,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -512,7 +528,7 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_remove_instructor(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonAddRemoveInstructor,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -560,7 +576,7 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_add_facility(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonAddRemoveFacility,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -608,7 +624,7 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_remove_facility(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonAddRemoveFacility,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -657,7 +673,7 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_add_group(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonAddRemoveStudyGroup,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -704,7 +720,7 @@ class StudyPlanLessonMutation:
     )
     async def study_plan_lesson_remove_group(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         study_plan_lesson: StudyPlanLessonAddRemoveStudyGroup,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,

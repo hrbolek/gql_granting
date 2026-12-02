@@ -153,7 +153,7 @@ def SchemaExecutor(
         ], schema.extensions)
     )
     schema.extensions = list(
-        filter(lambda ex: ex.__name__ not in [
+        filter(lambda ex: getattr(ex, "__name__", type(ex).__name__) not in [
             "WhoAmIExtension_Debug",
             "RolePermissionSchemaExtension_Debug"
         ], schema.extensions)

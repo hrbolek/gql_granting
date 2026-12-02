@@ -33,6 +33,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 
 @createInputs
@@ -157,11 +158,16 @@ class ProgramLevelTypeMutation:
     )
     async def program_level_type_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         program_level_type: ProgramLevelTypeInsertGQLModel,
         user_roles: typing.List[dict],
     ) -> typing.Union[ProgramLevelTypeGQLModel, InsertError[ProgramLevelTypeGQLModel]]:
-        return await Insert[ProgramLevelTypeGQLModel].DoItSafeWay(info=info, entity=program_level_type)
+        service = info.ServiceCtx.Services.ProgramLevelTypeService
+        return await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=program_level_type, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[ProgramLevelTypeGQLModel], code='00000000-0000-4000-8000-000000000001', location='program_level_type_insert', _input=program_level_type),
+            OK=lambda row: ProgramLevelTypeGQLModel.resolve_reference(info=info, id=row.id),
+        )
         
     
     @strawberry.mutation(
@@ -180,11 +186,16 @@ class ProgramLevelTypeMutation:
     )
     async def program_level_type_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         program_level_type: ProgramLevelTypeUpdateGQLModel,
         user_roles: typing.List[dict],
     ) -> typing.Union[ProgramLevelTypeGQLModel, UpdateError[ProgramLevelTypeGQLModel]]:
-        return await Update[ProgramLevelTypeGQLModel].DoItSafeWay(info=info, entity=program_level_type)
+        service = info.ServiceCtx.Services.ProgramLevelTypeService
+        return await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=program_level_type),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[ProgramLevelTypeGQLModel], code='00000000-0000-4000-8000-000000000002', location='program_level_type_update', _input=program_level_type),
+            OK=ProgramLevelTypeGQLModel.from_dataclass,
+        )
         
 
     @strawberry.mutation(
@@ -203,10 +214,15 @@ class ProgramLevelTypeMutation:
     )
     async def program_level_type_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         program_level_type: ProgramLevelTypeDeleteGQLModel,
         user_roles: typing.List[dict],
     ) -> typing.Optional[DeleteError[ProgramLevelTypeGQLModel]]:
-        return await Delete[ProgramLevelTypeGQLModel].DoItSafeWay(info=info, entity=program_level_type)
+        service = info.ServiceCtx.Services.ProgramLevelTypeService
+        return await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=program_level_type),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[ProgramLevelTypeGQLModel], code='00000000-0000-4000-8000-000000000003', location='program_level_type_delete', _input=program_level_type),
+            OK=lambda result: None,
+        )
         
 

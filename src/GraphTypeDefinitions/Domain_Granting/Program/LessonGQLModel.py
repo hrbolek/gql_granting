@@ -32,6 +32,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 
 
@@ -51,7 +52,7 @@ class LessonInputFilter:
 class LessonGQLModel(BaseGQLModel):
 
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info).LessonModel
     
     count: typing.Optional[int] = strawberry.field(
@@ -174,7 +175,7 @@ class LessonMutation:
     )
     async def lesson_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         lesson: LessonInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -182,7 +183,12 @@ class LessonMutation:
     ) -> typing.Union[LessonGQLModel, InsertError[LessonGQLModel]]:
         # TODO: check permissions for topic
         # lesson.rba
-        return await Insert[LessonGQLModel].DoItSafeWay(info=info, entity=lesson)
+        service = info.ServiceCtx.Services.LessonService
+        return await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=lesson, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[LessonGQLModel], code='00000000-0000-4000-8000-000000000001', location='lesson_insert', _input=lesson),
+            OK=lambda row: LessonGQLModel.resolve_reference(info=info, id=row.id),
+        )
         
     
     @strawberry.mutation(
@@ -205,13 +211,18 @@ class LessonMutation:
     )
     async def lesson_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         lesson: LessonUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[LessonGQLModel, UpdateError[LessonGQLModel]]:
-        return await Update[LessonGQLModel].DoItSafeWay(info=info, entity=lesson)
+        service = info.ServiceCtx.Services.LessonService
+        return await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=lesson),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[LessonGQLModel], code='00000000-0000-4000-8000-000000000002', location='lesson_update', _input=lesson),
+            OK=LessonGQLModel.from_dataclass,
+        )
         
 
     @strawberry.mutation(
@@ -234,11 +245,16 @@ class LessonMutation:
     )
     async def lesson_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         lesson: LessonUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[LessonGQLModel]]:
-        return await Delete[LessonGQLModel].DoItSafeWay(info=info, entity=lesson)
+        service = info.ServiceCtx.Services.LessonService
+        return await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=lesson),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[LessonGQLModel], code='00000000-0000-4000-8000-000000000003', location='lesson_delete', _input=lesson),
+            OK=lambda result: None,
+        )
 

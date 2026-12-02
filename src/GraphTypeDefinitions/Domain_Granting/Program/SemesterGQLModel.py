@@ -32,6 +32,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 
 SubjectGQLModel = typing.Annotated["SubjectGQLModel", strawberry.lazy(".SubjectGQLModel")]
@@ -57,7 +58,7 @@ class SemesterInputFilter:
 class SemesterGQLModel(BaseGQLModel):
 
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info).SemesterModel
     
     order: typing.Optional[int] = strawberry.field(
@@ -226,14 +227,19 @@ class SemesterMutation:
     )
     async def semester_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         semester: SemesterInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[SemesterGQLModel, InsertError[SemesterGQLModel]]:
         semester.rbacobject_id = rbacobject_id
-        return await Insert[SemesterGQLModel].DoItSafeWay(info=info, entity=semester)
+        service = info.ServiceCtx.Services.SemesterService
+        return await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=semester, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[SemesterGQLModel], code='00000000-0000-4000-8000-000000000001', location='semester_insert', _input=semester),
+            OK=lambda row: SemesterGQLModel.resolve_reference(info=info, id=row.id),
+        )
         
     
     @strawberry.mutation(
@@ -256,13 +262,18 @@ class SemesterMutation:
     )
     async def semester_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         semester: SemesterUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[SemesterGQLModel, UpdateError[SemesterGQLModel]]:
-        return await Update[SemesterGQLModel].DoItSafeWay(info=info, entity=semester)
+        service = info.ServiceCtx.Services.SemesterService
+        return await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=semester),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[SemesterGQLModel], code='00000000-0000-4000-8000-000000000002', location='semester_update', _input=semester),
+            OK=SemesterGQLModel.from_dataclass,
+        )
         
 
     @strawberry.mutation(
@@ -285,12 +296,17 @@ class SemesterMutation:
     )
     async def semester_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         semester: SemesterDeleteGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[SemesterGQLModel]]:
-        return await Delete[SemesterGQLModel].DoItSafeWay(info=info, entity=semester)
+        service = info.ServiceCtx.Services.SemesterService
+        return await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=semester),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[SemesterGQLModel], code='00000000-0000-4000-8000-000000000003', location='semester_delete', _input=semester),
+            OK=lambda result: None,
+        )
         
 

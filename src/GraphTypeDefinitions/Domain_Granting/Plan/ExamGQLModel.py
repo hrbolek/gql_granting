@@ -33,6 +33,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 EvaluationGQLModel = typing.Annotated["EvaluationGQLModel", strawberry.lazy(".EvaluationGQLModel")]
 EvaluationInputFilter = typing.Annotated["EvaluationInputFilter", strawberry.lazy(".EvaluationGQLModel")]
@@ -58,7 +59,7 @@ class ExamInputFilter:
 class ExamGQLModel(BaseGQLModel):
 
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info=info).ClassificationPlanModel
     
     # plan_id: typing.Optional[IDType] = strawberry.field(
@@ -82,7 +83,7 @@ class ExamGQLModel(BaseGQLModel):
         permission_classes=[
             OnlyForAuthentized
         ])
-    async def plan_id(self, info: strawberry.types.Info) -> typing.Optional[IDType]:
+    async def plan_id(self, info: ApplicationInfo) -> typing.Optional[IDType]:
         from .StudyPlanGQLModel import StudyPlanGQLModel
         planLoader = StudyPlanGQLModel.getLoader(info)
         planRows = await planLoader.filter_by(exam_id=self.id)
@@ -94,7 +95,7 @@ class ExamGQLModel(BaseGQLModel):
         permission_classes=[
             OnlyForAuthentized
         ])
-    async def plan(self, info: strawberry.types.Info) -> typing.Optional["StudyPlanGQLModel"]:
+    async def plan(self, info: ApplicationInfo) -> typing.Optional["StudyPlanGQLModel"]:
         from .StudyPlanGQLModel import StudyPlanGQLModel
         planLoader = StudyPlanGQLModel.getLoader(info)
         planRows = await planLoader.filter_by(exam_id=self.id)
@@ -361,7 +362,7 @@ class ExamMutation:
     )
     async def exam_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         exam: ExamInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -370,14 +371,24 @@ class ExamMutation:
         from .StudyPlanGQLModel import StudyPlanGQLModel, StudyPlanUpdateGQLModel
         exam.rbacobject_id = rbacobject_id
         #TODO implement plan update to accept examid
-        result = await Insert[ExamGQLModel].DoItSafeWay(info=info, entity=exam)
+        service = info.ServiceCtx.Services.ExamService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=exam, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[ExamGQLModel], code='00000000-0000-4000-8000-000000000001', location='exam_insert', _input=exam),
+            OK=lambda row: ExamGQLModel.resolve_reference(info=info, id=row.id),
+        )
         if hasattr(result, "failed"): return result
         
         if exam.plan_id is None:
             return result
         planRow = StudyPlanGQLModel.from_dataclass(db_row)
         planEntity = StudyPlanUpdateGQLModel(id=exam.plan_id, exam_id=result.id, lastchange=planRow.lastchange)
-        planResult = await Update[StudyPlanGQLModel].DoItSafeWay(info=info, entity=planEntity)
+        planService = info.ServiceCtx.Services.PlanService
+        planResult = await planService.ExecuteServiceMethod(
+            planService.UpdateEntity(ctx=info.ServiceCtx, entity=planEntity),
+            Error=planService.CreateErrorCallback(ErrorClass=UpdateError[StudyPlanGQLModel], code='00000000-0000-4000-8000-000000000002', location='exam_insert_plan_update', _input=planEntity),
+            OK=StudyPlanGQLModel.from_dataclass,
+        )
         if hasattr(planResult, "failed"):
             return InsertError[ExamGQLModel](
                 msg=planResult.msg,
@@ -407,13 +418,18 @@ class ExamMutation:
     )
     async def exam_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         exam: ExamUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[ExamGQLModel, UpdateError[ExamGQLModel]]:
-        result = await Update[ExamGQLModel].DoItSafeWay(info=info, entity=exam)
+        service = info.ServiceCtx.Services.ExamService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=exam),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[ExamGQLModel], code='00000000-0000-4000-8000-000000000002', location='exam_update', _input=exam),
+            OK=ExamGQLModel.from_dataclass,
+        )
         return result
 
     @strawberry.mutation(
@@ -438,12 +454,17 @@ class ExamMutation:
     )
     async def exam_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         exam: ExamUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[ExamGQLModel]]:
-        result = await Delete[ExamGQLModel].DoItSafeWay(info=info, entity=exam)
+        service = info.ServiceCtx.Services.ExamService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=exam),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[ExamGQLModel], code='00000000-0000-4000-8000-000000000003', location='exam_delete', _input=exam),
+            OK=lambda result: None,
+        )
         return result
 

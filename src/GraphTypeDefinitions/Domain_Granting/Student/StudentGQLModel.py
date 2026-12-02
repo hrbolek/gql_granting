@@ -33,6 +33,7 @@ from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessCont
 from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAbsoluteAccessControlExtension
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType, Relation
+from ...ApplicationInfo import ApplicationInfo
 
 UserGQLModel = typing.Annotated["UserGQLModel", strawberry.lazy("src.GraphTypeDefinitions.Domain_UG.UserGQLModel")]
 StateGQLModel = typing.Annotated["StateGQLModel", strawberry.lazy("src.GraphTypeDefinitions.Domain_UG.StateGQLModel")]
@@ -63,7 +64,7 @@ class StudentGQLModel(BaseGQLModel):
         return instance
 
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info=info).ProgramStudentModel
 
     user_id: typing.Optional[IDType] = strawberry.field(
@@ -165,7 +166,7 @@ class StudentGQLModel(BaseGQLModel):
             OnlyForAuthentized
         ],
     )
-    async def documents(self, info: strawberry.types.Info) -> typing.List["StudentDocumentGQLModel"]:
+    async def documents(self, info: ApplicationInfo) -> typing.List["StudentDocumentGQLModel"]:
         from .StudentDocumentGQLModel import StudentDocumentGQLModel
         from src.GraphTypeDefinitions.Domain_Office.DocumentGQLModel import DocumentGQLModel
         loader = StudentDocumentGQLModel.getLoader(info=info)
@@ -247,7 +248,7 @@ class StudentMutation:
     )
     async def student_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         student: StudentInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
@@ -255,7 +256,12 @@ class StudentMutation:
     ) -> typing.Union[StudentGQLModel, InsertError[StudentGQLModel]]:
         # TODO check, that student.user_id exists in UG domain
         student.rbacobject_id = rbacobject_id
-        result = await Insert[StudentGQLModel].DoItSafeWay(info=info, entity=student)
+        service = info.ServiceCtx.Services.ProgramStudentService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=student, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[StudentGQLModel], code='00000000-0000-4000-8000-000000000001', location='student_insert', _input=student),
+            OK=lambda row: StudentGQLModel.resolve_reference(info=info, id=row.id),
+        )
         return result
     
     @strawberry.mutation(
@@ -272,13 +278,18 @@ class StudentMutation:
     )
     async def student_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         student: StudentUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[StudentGQLModel, UpdateError[StudentGQLModel]]:
-        result = await Update[StudentGQLModel].DoItSafeWay(info=info, entity=student)
+        service = info.ServiceCtx.Services.ProgramStudentService
+        result = await service.ExecuteServiceMethod(
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=student),
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[StudentGQLModel], code='00000000-0000-4000-8000-000000000002', location='student_update', _input=student),
+            OK=StudentGQLModel.from_dataclass,
+        )
         return result
 
     @strawberry.mutation(
@@ -295,12 +306,17 @@ class StudentMutation:
     )
     async def student_delete(
         self, 
-        info: strawberry.types.Info,
+        info: ApplicationInfo,
         student: StudentDeleteGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[StudentGQLModel]]:
-        result = await Delete[StudentGQLModel].DoItSafeWay(info=info, entity=student)
+        service = info.ServiceCtx.Services.ProgramStudentService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=student),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[StudentGQLModel], code='00000000-0000-4000-8000-000000000003', location='student_delete', _input=student),
+            OK=lambda result: None,
+        )
         return result
 

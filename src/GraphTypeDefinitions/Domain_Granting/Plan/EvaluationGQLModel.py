@@ -36,6 +36,7 @@ from uoishelpers.gqlpermissions.UserAbsoluteAccessControlExtension import UserAb
 from uoishelpers.gqlpermissions.ReadRBACFieldPermission import ReadRBACFieldPermission
 
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+from ...ApplicationInfo import ApplicationInfo
 
 StudentGQLModel = typing.Annotated["StudentGQLModel", strawberry.lazy("..Student.StudentGQLModel")]
 SemesterGQLModel = typing.Annotated["SemesterGQLModel", strawberry.lazy("..Program.SemesterGQLModel")]
@@ -91,16 +92,16 @@ async def get_roles_for_access(endpoint_id):
 class EvaluationGQLModel(BaseGQLModel):
 
     @classmethod
-    def getLoader(cls, info: strawberry.types.Info):
+    def getLoader(cls, info: ApplicationInfo):
         return getLoadersFromInfo(info=info).ClassificationModel
 
     # @classmethod
-    def getExamLoader(info: strawberry.types.Info):
+    def getExamLoader(info: ApplicationInfo):
         from .ExamGQLModel import ExamGQLModel
         return ExamGQLModel.getLoader(info=info)
     
     # @classmethod
-    def getStudentLoader(info: strawberry.types.Info):
+    def getStudentLoader(info: ApplicationInfo):
         from ..Student.StudentGQLModel import StudentGQLModel
         return StudentGQLModel.getLoader(info=info)
     
@@ -550,14 +551,19 @@ class EvaluationMutation:
     )
     async def evaluation_insert(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         evaluation: EvaluationInsertGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[EvaluationGQLModel, InsertError[EvaluationGQLModel]]:
         evaluation.set_rbacobject_id(rbacobject_id)
-        result = await Insert[EvaluationGQLModel].DoItSafeWay(info=info, entity=evaluation)
+        service = info.ServiceCtx.Services.EvaluationService
+        result = await service.ExecuteServiceMethod(
+            service.InsertEntity(ctx=info.ServiceCtx, entity=evaluation, info=info),
+            Error=service.CreateErrorCallback(ErrorClass=InsertError[EvaluationGQLModel], code='00000000-0000-4000-8000-000000000001', location='evaluation_insert', _input=evaluation),
+            OK=lambda row: EvaluationGQLModel.resolve_reference(info=info, id=row.id),
+        )
         return result
     
     @strawberry.mutation(
@@ -585,14 +591,24 @@ class EvaluationMutation:
     )
     async def evaluation_update(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         evaluation: EvaluationUpdateGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Union[EvaluationGQLModel, UpdateError[EvaluationGQLModel]]:
         
-        result = await Update[EvaluationGQLModel].DoItSafeWay(info=info, entity=evaluation)
+        service = info.ServiceCtx.Services.EvaluationService
+        
+        result = await service.ExecuteServiceMethod(
+        
+            service.UpdateEntity(ctx=info.ServiceCtx, entity=evaluation),
+        
+            Error=service.CreateErrorCallback(ErrorClass=UpdateError[EvaluationGQLModel], code='00000000-0000-4000-8000-000000000002', location='evaluation_update', _input=evaluation),
+        
+            OK=EvaluationGQLModel.from_dataclass,
+        
+        )
         return result
 
     @strawberry.mutation(
@@ -614,12 +630,17 @@ class EvaluationMutation:
     )
     async def evaluation_delete(
         self, 
-        info: strawberry.types.Info, 
+        info: ApplicationInfo, 
         evaluation: EvaluationDeleteGQLModel,
         user_roles: typing.List[dict],
         rbacobject_id: IDType,
         db_row: typing.Any
     ) -> typing.Optional[DeleteError[EvaluationGQLModel]]:
-        result = await Delete[EvaluationGQLModel].DoItSafeWay(info=info, entity=evaluation)
+        service = info.ServiceCtx.Services.EvaluationService
+        result = await service.ExecuteServiceMethod(
+            service.DeleteEntity(ctx=info.ServiceCtx, entity=evaluation),
+            Error=service.CreateErrorCallback(ErrorClass=DeleteError[EvaluationGQLModel], code='00000000-0000-4000-8000-000000000003', location='evaluation_delete', _input=evaluation),
+            OK=lambda result: None,
+        )
         return result
 
